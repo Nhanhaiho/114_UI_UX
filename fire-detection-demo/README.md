@@ -79,7 +79,7 @@ Copy-Item .env.example .env
 # macOS / Linux:
 # cp .env.example .env
 ```
-Mở tệp `backend/.env` và trỏ `MODEL_PATH` đến file checkpoint `.pt` đặt trong `backend/weights/` (ví dụ `weights/best.pt`):
+Hệ thống cuối cùng (LFG-v1) đã có sẵn trong `backend/weights/final/` và được nạp tự động. Để dùng model khác, xóa giá trị `DEMO_MODEL_KEY`, mở tệp `backend/.env` và trỏ `MODEL_PATH` đến file checkpoint `.pt` đặt trong `backend/weights/` (ví dụ `weights/best.pt`):
 ```env
 MODEL_PATH=weights/best.pt
 MODEL_CODE_DIR=model_code
