@@ -1,0 +1,152 @@
+{
+ "note": "Alarm policies (thesis rule R, replay.py episodes) per arm and gate state, copied by scratchpad make_policies.py from the thesis sources below. Gate on = training-free flicker gate a = 1, T = T90, applied only to server-decoded native-rate video frames. Any model or state not listed uses 'fallback' and is shown as 'undocumented policy'.",
+ "rule_source": {
+  "path": "research/home-videos-split-20261117/video-stage/replay.py",
+  "function": "episodes",
+  "sha256": "2551f6f3a35a35e1bb3c4a8c44b3ec8b3d894ac83e0f45bbb488aef739646f13"
+ },
+ "sources": {
+  "research/mivia-test-20261127/policies.json": "9168399b75de20824011cd99f9e6173383a1ef11f87e914ea0d543ef389247ac",
+  "research/flicker-check-20261126/replay/replay_compare.json": "6cf6876de1231bdff0e285f7bb1ad47c97366cc4115b14f98175b48bcdda6950",
+  "research/flicker-check-20261126/generality/replay/replay_g.json": "0b1d6e0139d741b79adfdef636f052244fd8f1e66a63fe62ed7547c1d9c05a01"
+ },
+ "grace": 1.5,
+ "fallback": {
+  "high": 0.3,
+  "low": 0.2,
+  "confirm": 0.5,
+  "source": "research/mivia-test-20261127/policies.json fixed (fair-study fixed policy); undocumented for this model"
+ },
+ "catalog_arm": {
+  "plain_s42": "plain_s42",
+  "plain_s2026": "plain_s2026",
+  "coatt_s42": "coatt_s42",
+  "coatt_s2026": "coatt_s2026",
+  "selfatt_s42": "selfatt_s42",
+  "selfatt_s2026": "selfatt_s2026",
+  "yolov8s_ft_s42": "yolov8s_s42",
+  "yolov8s_ft_s2026": "yolov8s_s2026"
+ },
+ "arms": {
+  "plain_s42": {
+   "checkpoint_sha256": "baf45bb0444f38b9cebaf81eb65e4609ea6217c4769bbf02e1c48d7c11dfffba",
+   "gate_off": {
+    "high": 0.3,
+    "low": 0.2,
+    "confirm": 0.5,
+    "source": "research/mivia-test-20261127/policies.json policies.plain_s42"
+   },
+   "gate_on": {
+    "high": 0.4,
+    "low": 0.3,
+    "confirm": 0.5,
+    "source": "research/flicker-check-20261126/replay/replay_compare.json s42gate.chosen"
+   }
+  },
+  "plain_s2026": {
+   "checkpoint_sha256": "d1e3c76b1a23670f6ba8b51416954ca3bd87450f6f9a272ca8bb684e52b4c8a5",
+   "gate_off": {
+    "high": 0.3,
+    "low": 0.2,
+    "confirm": 0.5,
+    "source": "research/mivia-test-20261127/policies.json policies.plain_s2026"
+   },
+   "gate_on": {
+    "high": 0.4,
+    "low": 0.3,
+    "confirm": 0.5,
+    "source": "research/flicker-check-20261126/replay/replay_compare.json s2026gate.chosen"
+   }
+  },
+  "coatt_s42": {
+   "checkpoint_sha256": "0e4be99cbf4ab49dc562f411a239fc0432cf565fc4465cac856a47c00a23629d",
+   "gate_off": {
+    "high": 0.35,
+    "low": 0.25,
+    "confirm": 1.0,
+    "source": "research/mivia-test-20261127/policies.json policies.coatt_s42"
+   },
+   "gate_on": {
+    "high": 0.35,
+    "low": 0.25,
+    "confirm": 1.0,
+    "source": "research/mivia-test-20261127/policies.json policies.coatt_s42gate"
+   }
+  },
+  "coatt_s2026": {
+   "checkpoint_sha256": "f0596c331c35fefd6a8525a846c6813ebf570476a7b8042a48e319e98fba575f",
+   "gate_off": {
+    "high": 0.4,
+    "low": 0.3,
+    "confirm": 1.0,
+    "source": "research/mivia-test-20261127/policies.json policies.coatt_s2026"
+   },
+   "gate_on": {
+    "high": 0.25,
+    "low": 0.15,
+    "confirm": 1.0,
+    "source": "research/mivia-test-20261127/policies.json policies.coatt_s2026gate"
+   }
+  },
+  "selfatt_s42": {
+   "checkpoint_sha256": "461e79816ff6f0c5af0f625bbc49b54070e61cae6f7a094300431ab958f5a270",
+   "gate_off": {
+    "high": 0.35,
+    "low": 0.25,
+    "confirm": 0.5,
+    "source": "research/flicker-check-20261126/generality/replay/replay_g.json selfatt_s42.chosen"
+   },
+   "gate_on": {
+    "high": 0.4,
+    "low": 0.3,
+    "confirm": 0.5,
+    "source": "research/flicker-check-20261126/generality/replay/replay_g.json selfatt_s42gate.chosen"
+   }
+  },
+  "selfatt_s2026": {
+   "checkpoint_sha256": "3aa73d360d26b6f6b2fa99a76392d3f876a2f93e33513d33506324bba1262c7c",
+   "gate_off": {
+    "high": 0.3,
+    "low": 0.2,
+    "confirm": 0.5,
+    "source": "research/flicker-check-20261126/generality/replay/replay_g.json selfatt_s2026.chosen"
+   },
+   "gate_on": {
+    "high": 0.25,
+    "low": 0.15,
+    "confirm": 0.5,
+    "source": "research/flicker-check-20261126/generality/replay/replay_g.json selfatt_s2026gate.chosen"
+   }
+  },
+  "yolov8s_s42": {
+   "checkpoint_sha256": "fd04687f96994b2e9429dd3ae8298e81a1df8edf9861dbf3693fd95233a8a5c5",
+   "gate_off": {
+    "high": 0.4,
+    "low": 0.3,
+    "confirm": 0.0,
+    "source": "research/flicker-check-20261126/generality/replay/replay_g.json yolov8s_s42.chosen"
+   },
+   "gate_on": {
+    "high": 0.3,
+    "low": 0.2,
+    "confirm": 1.0,
+    "source": "research/flicker-check-20261126/generality/replay/replay_g.json yolov8s_s42gate.chosen"
+   }
+  },
+  "yolov8s_s2026": {
+   "checkpoint_sha256": "401d45c8f7b28019ab2c82d4585dd9825a8781ea5382e99f51328243381a7007",
+   "gate_off": {
+    "high": 0.3,
+    "low": 0.2,
+    "confirm": 0.5,
+    "source": "research/flicker-check-20261126/generality/replay/replay_g.json yolov8s_s2026.chosen"
+   },
+   "gate_on": {
+    "high": 0.35,
+    "low": 0.25,
+    "confirm": 1.0,
+    "source": "research/flicker-check-20261126/generality/replay/replay_g.json yolov8s_s2026gate.chosen"
+   }
+  }
+ }
+}

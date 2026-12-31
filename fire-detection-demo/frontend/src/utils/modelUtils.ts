@@ -6,6 +6,8 @@ import type { ModelStatus } from '../types';
 export function getShortModelName(status: ModelStatus | null): string {
   if (!status?.is_ready) return 'Chưa nạp';
   const name = status.model_name || status.model_path || '';
+  // Catalog models (model_path is a catalog key, not a .pt file): show the catalog name as is
+  if (status.model_name && status.model_path && !status.model_path.toLowerCase().endsWith('.pt')) return status.model_name;
   const lower = name.toLowerCase();
 
   if (name.includes('P2+SRC') || lower.includes('src')) return 'YOLO-SRC';

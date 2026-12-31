@@ -2187,6 +2187,12 @@ body {
   border: 1px solid #f59e0b;
 }
 
+.editorial-alert-banner.suspect {
+  background: rgba(217, 119, 6, 0.95);
+  color: #ffffff;
+  border: 1px solid #fbbf24;
+}
+
 .editorial-alert-banner .alert-flame-icon {
   color: #fef08a;
 }

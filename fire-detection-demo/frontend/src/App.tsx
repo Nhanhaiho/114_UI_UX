@@ -11,6 +11,7 @@ import { useWebcam } from './hooks/useWebcam';
 import { useAuth } from './hooks/useAuth';
 import {
   inferImage,
+  uploadVideo,
   getUserPreferences,
   updateUserPreferences,
   sendTestEmail,
@@ -18,15 +19,20 @@ import {
   getSessionDispatches,
   ApiError,
 } from './services/api';
-import { FireAlertTracker } from './utils/fireAlertTracker';
+import { NetworkCamera } from './components/NetworkCamera';
+import { mergeAlarmEpisodes, endAllAlerts } from './utils/alarmState';
+import { formatAlertTime } from './utils/fireAlertTracker';
+import { AlarmPolicyBar } from './components/AlarmPolicyBar';
 import { getShortModelName } from './utils/modelUtils';
 import type {
   SourceType,
   DetectionItem,
+  InferenceResponse,
   AnalysisState,
   FireAlertEvent,
   UserEmailPreferences,
   TestEmailFeedback,
+  AlarmPolicyInfo,
 } from './types';
 
 export function App() {
@@ -86,7 +92,15 @@ export function App() {
   // 6. Cảnh báo lửa thời gian thực (Video & Webcam)
   const [alerts, setAlerts] = useState<FireAlertEvent[]>([]);
   const [activeAlert, setActiveAlert] = useState<FireAlertEvent | null>(null);
-  const trackerRef = useRef<FireAlertTracker>(new FireAlertTracker());
+  // Alarm policy and gate state the backend applied to the last live frame (rule R runs on the backend)
+  const [framePolicy, setFramePolicy] = useState<AlarmPolicyInfo | null>(null);
+  // Video file name, sent so the backend flicker gate can decode the same file at full frame rate
+  const videoNameRef = useRef<string | null>(null);
+  const [videoFile, setVideoFile] = useState<File | null>(null);
+  const uploadedFileRef = useRef<File | null>(null);
+  const isUploadingRef = useRef<boolean>(false);
+  // Two-tier alarm (LFG-v1): amber "suspected fire" tier, not an alarm
+  const [isSuspect, setIsSuspect] = useState<boolean>(false);
 
   // Refs điều khiển vòng lặp và đồng bộ
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -119,8 +133,10 @@ export function App() {
     isInferringRef.current = false;
     fpsFrameCountRef.current = 0;
     fpsWindowStartRef.current = 0;
-    trackerRef.current.resetPending();
+    setAlerts(endAllAlerts);
     setActiveAlert(null);
+    setIsSuspect(false);
+    setFramePolicy(null);
     setDetections([]);
     void resetAlertSession(sessionIdRef.current);
   }, []);
@@ -135,6 +151,35 @@ export function App() {
       prevModelPathRef.current = currentPath;
     }
   }, [modelStatus?.model_path, abortAndResetPendingTracking]);
+
+  // Alarm cards from the backend's rule R episodes (the frontend makes no alarm decision)
+  const applyAlarm = useCallback(
+    (res: InferenceResponse, isVideo: boolean) => {
+      if (res.policy) setFramePolicy(res.policy);
+      const alarm = res.alarm;
+      if (!alarm) return;
+      setIsSuspect(!!alarm.suspect?.active && !alarm.active);
+      const isMock = res.mode === 'mock';
+      const markEmailPending = !!accessToken && !!userPreferences?.email_alerts_enabled && !isMock;
+      setAlerts((prev) => mergeAlarmEpisodes(prev, alarm, { isVideo, isMock, markEmailPending }));
+      const cur = alarm.episodes.find((e) => e.episode_id === alarm.episode_id);
+      setActiveAlert(
+        alarm.active && cur
+          ? {
+              id: cur.episode_id,
+              firstSeenMs: cur.start_ms,
+              confirmedTimeMs: cur.start_ms,
+              formattedTime: formatAlertTime(cur.start_ms, isVideo),
+              box: [cur.box[0], cur.box[1], cur.box[2], cur.box[3]],
+              maxConfidence: cur.max_confidence,
+              isMock,
+              isActive: true,
+            }
+          : null
+      );
+    },
+    [accessToken, userPreferences?.email_alerts_enabled]
+  );
 
   // Nạp cấu hình nhận email khi đăng nhập
   useEffect(() => {
@@ -264,6 +309,26 @@ export function App() {
     setErrorMessage(null);
   }, [abortAndResetPendingTracking]);
 
+  // Camera nhà (IP): same backend alarm (rule R) and display tracker as webcam and video
+  const handleNetworkResult = useCallback(
+    (result: InferenceResponse, fps: number) => {
+      applyAlarm(result, false);
+      const shown = result.detections;
+      setDetections(shown);
+      setInferenceMs(result.inference_ms);
+      setMeasuredFps(Math.round(fps * 10) / 10);
+      setErrorMessage(null);
+      setAnalysisState(shown.length ? 'success' : 'empty');
+    },
+    [applyAlarm]
+  );
+
+  const handleNetworkError = useCallback((message: string) => {
+    setDetections([]);
+    setAnalysisState('error');
+    setErrorMessage(message);
+  }, []);
+
   // Chuyển đổi nguồn (Ảnh, Video, Camera)
   const handleChangeSource = useCallback(
     (newSource: SourceType) => {
@@ -289,6 +354,8 @@ export function App() {
         setCaption(videoSrc ? 'Video · Sẵn sàng phát hiện' : 'Video · Chưa chọn tệp');
       } else if (newSource === 'camera') {
         setCaption('Webcam · Chưa bật camera');
+      } else if (newSource === 'network') {
+        setCaption('Camera nhà (IP) · Chưa kết nối');
       }
     },
     [sourceType, webcam, resetSessionGeneration, imageSrc, videoSrc]
@@ -388,12 +455,42 @@ export function App() {
       }
 
       const url = URL.createObjectURL(file);
+      videoNameRef.current = file.name;
+      setVideoFile(file);
       setVideoSrc(url);
       setIsPlaying(false);
       setCaption(`Video tải lên: ${file.name}`);
     },
     [videoSrc, resetSessionGeneration]
   );
+
+  // Flicker-gate models need every frame: send the chosen video to the local backend once
+  const needsUpload = !!modelStatus?.flicker_gate && !isMockMode;
+  useEffect(() => {
+    if (!needsUpload || !videoFile || uploadedFileRef.current === videoFile) return;
+    const controller = new AbortController();
+    isUploadingRef.current = true;
+    setCaption(`Đang gửi video đến backend: ${videoFile.name}`);
+    uploadVideo(videoFile, controller.signal)
+      .then((name) => {
+        if (controller.signal.aborted) return;
+        uploadedFileRef.current = videoFile;
+        videoNameRef.current = name;
+        setCaption(`Video tải lên: ${videoFile.name}`);
+      })
+      .catch((err: any) => {
+        if (controller.signal.aborted) return;
+        setAnalysisState('error');
+        setErrorMessage(`Flicker gate không chạy: ${err.message}`);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) isUploadingRef.current = false;
+      });
+    return () => {
+      controller.abort();
+      isUploadingRef.current = false;
+    };
+  }, [needsUpload, videoFile]);
 
   // Xử lý kéo thả tệp vào bất kỳ đâu trên vùng xem lớn
   const handleDropFile = useCallback(
@@ -445,6 +542,7 @@ export function App() {
     async (targetTimeMs: number) => {
       const video = videoRef.current;
       if (!video || isInferringRef.current) return;
+      if (sourceType === 'video' && isUploadingRef.current) return;
 
       const videoW = video.videoWidth;
       const videoH = video.videoHeight;
@@ -488,71 +586,43 @@ export function App() {
           abortControllerRef.current = controller;
 
           try {
-            // Luôn gọi API với ngưỡng tối đa 0.20 để bước Confirm nhận đủ các box > 0.20
-            const apiThreshold = Math.min(confidenceThreshold, 0.20);
+            // The slider value goes to the backend as is: it only sets what is drawn. The backend runs the model
+            // at its own floor and decides the alarm (rule R) on the raw detections.
             const res = await inferImage({
               file: blob,
               sessionId: sessionIdRef.current,
               generationId: currentGen,
               frameId: currentFrameId,
               timestampMs: targetTimeMs,
-              confidenceThreshold: apiThreshold,
+              confidenceThreshold,
               sourceType: sourceType,
               useMock: isMockMode,
               token: accessToken,
               signal: controller.signal,
+              videoName: sourceType === 'video' ? videoNameRef.current : null,
             });
 
             if (currentGen !== generationIdRef.current) return;
 
+            // 1. Alarm state from the backend: always applied, also when the boxes are too old to draw
+            applyAlarm(res, sourceType === 'video');
+
             if (sourceType === 'video' && videoRef.current) {
               const currentVideoMs = videoRef.current.currentTime * 1000;
               const ageDiff = Math.abs(currentVideoMs - targetTimeMs);
-              if (ageDiff > timestampToleranceMs) return;
+              // LFG-v1 runs several frames per request, so its boxes may be up to 500 ms old
+              const tolerance = res.policy?.two_tier ? Math.max(timestampToleranceMs, 500) : timestampToleranceMs;
+              if (ageDiff > tolerance) {
+                setDetections([]);
+                return;
+              }
             }
 
-            // 1. Chạy bước Confirm qua FireAlertTracker với đầy đủ các box >= 0.20
-            const trackerRes = trackerRef.current.processFrame(
-              res.detections,
-              targetTimeMs,
-              {
-                isMock: isMockMode,
-                isVideo: sourceType === 'video',
-                modelKey: modelStatus?.model_path || '',
-              }
+            // 2. Boxes as drawn by the backend's GraceTracker
+            const alarmOn = !!res.alarm?.active;
+            const displayedDetections: DetectionItem[] = res.detections.map((d) =>
+              alarmOn && d.class_name.toLowerCase() === 'fire' ? { ...d, isConfirmedFire: true } : d
             );
-
-            // Đánh dấu pending cho cảnh báo mới nếu người dùng bật nhận email
-            const updatedAlerts = trackerRes.allAlerts.map((alt) => {
-              if (
-                trackerRes.newAlerts.some((na) => na.id === alt.id) &&
-                accessToken &&
-                userPreferences?.email_alerts_enabled &&
-                !isMockMode
-              ) {
-                return {
-                  ...alt,
-                  emailDispatchStatus: alt.emailDispatchStatus || 'pending',
-                };
-              }
-              return alt;
-            });
-
-            setAlerts(updatedAlerts);
-            setActiveAlert(
-              trackerRes.activeAlerts.length > 0 ? trackerRes.activeAlerts[0] : null
-            );
-
-            // 2. Lọc box hiển thị theo thanh trượt confidenceThreshold của người dùng,
-            // nhưng luôn giữ và đánh dấu nổi bật các vùng lửa đã được xác nhận cảnh báo
-            const displayedDetections: DetectionItem[] = res.detections
-              .map((d) => {
-                const isConfirmed =
-                  d.class_name.toLowerCase() === 'fire' &&
-                  trackerRef.current.isBoxConfirmed(d.box);
-                return isConfirmed ? { ...d, isConfirmedFire: true } : d;
-              })
-              .filter((d) => d.confidence >= confidenceThreshold || d.isConfirmedFire);
 
             setInferenceMs(res.inference_ms);
             setDetections(displayedDetections);
@@ -595,8 +665,7 @@ export function App() {
       sourceType,
       timestampToleranceMs,
       accessToken,
-      userPreferences,
-      modelStatus?.model_path,
+      applyAlarm,
     ]
   );
 
@@ -739,6 +808,17 @@ export function App() {
             className="editorial-viewer-column"
             aria-label="Khu vực hiển thị hình ảnh và nhận diện"
           >
+            {sourceType === 'network' ? (
+              <NetworkCamera
+                modelReady={modelStatus?.is_ready ?? false}
+                confidence={confidenceThreshold}
+                sessionId={sessionIdRef.current}
+                token={accessToken}
+                onResult={handleNetworkResult}
+                onReset={resetSessionGeneration}
+                onError={handleNetworkError}
+              />
+            ) : (
             <MediaViewer
               sourceType={sourceType}
               imageSrc={imageSrc}
@@ -760,6 +840,7 @@ export function App() {
               isMirrored={isMirrored}
               isAnalyzing={analysisState === 'analyzing'}
               activeAlert={activeAlert}
+              isSuspect={isSuspect}
               onVideoPlay={() => setIsPlaying(true)}
               onVideoPause={() => setIsPlaying(false)}
               onVideoSeeked={() => {
@@ -767,6 +848,7 @@ export function App() {
               }}
               onVideoEnded={() => setIsPlaying(false)}
             />
+            )}
 
             {/* Thanh điều khiển AI ngay dưới khung xem */}
             <Toolbar
@@ -800,6 +882,8 @@ export function App() {
               }}
               onToggleFullscreen={handleToggleFullscreen}
             />
+
+            <AlarmPolicyBar modelStatus={modelStatus} sourceType={sourceType} framePolicy={framePolicy} isMockMode={isMockMode} />
           </section>
 
           {/* Cột phải: Nguồn -> Kết quả */}
@@ -810,7 +894,7 @@ export function App() {
             detections={detections}
             inferenceMs={inferenceMs}
             measuredFps={measuredFps}
-            isMockMode={isMockMode}
+            isMockMode={sourceType === 'network' ? false : isMockMode}
             highlightedIndex={highlightedIndex}
             onHoverDetection={setHighlightedIndex}
             modelStatus={modelStatus}

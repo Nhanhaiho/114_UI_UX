@@ -56,6 +56,15 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("CONF_THRESHOLD", "DEFAULT_CONF_THRESHOLD"),
     )
 
+    # Flicker gate (plain YOLO26n-P2 + training-free flicker gate). With FLICKER_GATE on, video frames are
+    # decoded on the server from FLICKER_VIDEO_DIR/<video file name> so the flicker map sees every frame.
+    FLICKER_GATE: bool = False  # unused since the model catalog; gate is chosen per catalog entry
+    DEMO_MODEL_KEY: str = ""  # catalog key (app/model_catalog.py) to load at startup, e.g. plain_s42_gate
+    FLICKER_VIDEO_DIR: str = ""
+    FLICKER_A: float = 1.0
+    FLICKER_T: float = 14.424218750000001
+    # Alarm policies (rule R, per model and gate state) live in app/alarm_policies.json, not here.
+
     # Request limits
     MAX_IMAGE_SIZE_MB: int = 20
 

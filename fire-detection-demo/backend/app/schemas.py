@@ -1,4 +1,4 @@
-from typing import List, Optional, Dict
+from typing import Any, List, Optional, Dict
 from pydantic import BaseModel, Field
 
 class DetectionItem(BaseModel):
@@ -17,6 +17,12 @@ class InferenceResponse(BaseModel):
     inference_ms: float = Field(..., description="Thời gian mô hình tính toán (ms)")
     mode: str = Field(..., description="Chế độ suy luận: 'real' hoặc 'mock'")
     detections: List[DetectionItem] = Field(default_factory=list, description="Danh sách box phát hiện")
+    flicker_gate_applied: bool = Field(False, description="Frame was run through the flicker gate on a server-decoded frame")
+    video_frame_index: Optional[int] = Field(None, description="Server-decoded frame index used (flicker gate only)")
+    raw_detection_count: int = Field(0, description="Boxes the model returned at the inference floor (what rule R saw)")
+    inference_floor: Optional[float] = Field(None, description="Confidence floor the model ran at")
+    alarm: Optional[Dict[str, Any]] = Field(None, description="Rule R state for this session (video, webcam, network only)")
+    policy: Optional[Dict[str, Any]] = Field(None, description="Alarm policy that applied to this frame")
 
 class ModelStatusResponse(BaseModel):
     is_ready: bool = Field(..., description="Mô hình thật đã sẵn sàng suy luận chưa")
@@ -27,6 +33,19 @@ class ModelStatusResponse(BaseModel):
     supported_classes: Dict[int, str] = Field(default_factory=dict, description="Danh sách lớp hỗ trợ từ checkpoint")
     error_message: Optional[str] = Field(None, description="Mô tả lỗi nếu chưa nạp được mô hình")
     notes: str = Field(..., description="Ghi chú trạng thái hoặc hướng dẫn tích hợp")
+    flicker_gate: bool = Field(False, description="Flicker gate is on for video files found in FLICKER_VIDEO_DIR")
+    flicker_video_dir: Optional[str] = Field(None, description="Folder the gate reads video files from")
+    alarm_high: float = Field(0.30, description="Rule R start confidence (gate-on policy for gate models)")
+    alarm_low: float = Field(0.20, description="Rule R keep confidence")
+    alarm_confirm_ms: int = Field(500, description="Rule R confirm window (ms)")
+    alarm_grace_s: float = Field(1.5, description="Rule R grace (s)")
+    alarm_policy_documented: bool = Field(False, description="False: fallback 0.30 / 0.20 / 0.5 s, no thesis policy for this model")
+    alarm_policy_source: Optional[str] = Field(None, description="Thesis file the policy was copied from")
+    alarm_arm: Optional[str] = Field(None, description="Arm name in alarm_policies.json")
+    alarm_policy_gate_off: Optional[Dict[str, Any]] = Field(None, description="Policy without the gate (webcam, network, images)")
+    alarm_policy_gate_on: Optional[Dict[str, Any]] = Field(None, description="Policy with the gate (server-decoded video files)")
+    gate_scope: Optional[str] = Field(None, description="Where the flicker gate runs")
+    display_note: Optional[str] = Field(None, description="How on-screen boxes are made")
 
 class HealthResponse(BaseModel):
     status: str = Field(..., description="Trạng thái dịch vụ")

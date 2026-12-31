@@ -65,6 +65,7 @@ export interface InferImageParams {
   useMock?: boolean;
   token?: string | null;
   signal?: AbortSignal;
+  videoName?: string | null;
 }
 
 export async function inferImage({
@@ -78,6 +79,7 @@ export async function inferImage({
   useMock = false,
   token,
   signal,
+  videoName,
 }: InferImageParams): Promise<InferenceResponse> {
   const formData = new FormData();
   // Đặt tên tệp chuẩn hóa binary
@@ -93,6 +95,7 @@ export async function inferImage({
   }
   formData.append('source_type', sourceType);
   formData.append('use_mock', useMock ? 'true' : 'false');
+  if (videoName) formData.append('video_name', videoName);
 
   const headers: Record<string, string> = {};
   if (token) {
@@ -127,12 +130,32 @@ export interface ModelListItem {
   filename: string;
   path: string;
   size_mb: number;
+  group?: string;
+  gate?: boolean;
+  design?: string | null;
+  seed?: string | null;
+  note?: string;
 }
 
 export async function getAvailableModels(): Promise<{ current_model: string; models: ModelListItem[] }> {
   const res = await fetch(`${API_BASE_URL}/api/model/list`);
   if (!res.ok) throw new ApiError('Không thể tải danh sách mô hình', res.status);
   return await res.json();
+}
+
+/** Send the chosen video to the local backend, so the flicker gates can decode every frame. Returns its server name. */
+export async function uploadVideo(file: File, signal?: AbortSignal): Promise<string> {
+  const res = await fetch(`${API_BASE_URL}/api/video?name=${encodeURIComponent(file.name)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: file,
+    signal,
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new ApiError(data.detail || 'Không thể gửi video đến backend', res.status);
+  }
+  return (await res.json()).video_name;
 }
 
 export async function switchModel(modelPath: string): Promise<ModelStatus> {

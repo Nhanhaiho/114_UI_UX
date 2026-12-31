@@ -400,7 +400,7 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
       {/* =========================================================================
           SECTION 4: CẢNH BÁO TRONG PHIÊN (Session Fire Alerts)
          ========================================================================= */}
-      {(sourceType === 'video' || sourceType === 'camera' || alerts.length > 0) && (
+      {(sourceType === 'video' || sourceType === 'camera' || sourceType === 'network' || alerts.length > 0) && (
         <>
           <div className="editorial-divider-line" />
           <section className="editorial-section editorial-alerts-section">

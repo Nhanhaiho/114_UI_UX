@@ -4,6 +4,9 @@ import sys
 import asyncio
 
 if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     if sys.platform == "win32":
         asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
@@ -21,4 +24,4 @@ if __name__ == "__main__":
     print("API Endpoint: http://localhost:8000")
     print("Swagger Docs: http://localhost:8000/docs")
     print("=" * 60)
-    uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=False)
+    uvicorn.run("app.main:app", host="127.0.0.1", port=8000, reload=False, access_log=False)
