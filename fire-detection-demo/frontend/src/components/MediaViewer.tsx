@@ -26,6 +26,8 @@ interface MediaViewerProps {
   isMirrored: boolean;
   isAnalyzing: boolean;
   activeAlert?: FireAlertEvent | null;
+  /** Two-tier alarm (LFG-v1): suspected fire, no alarm yet */
+  isSuspect?: boolean;
 
   onVideoPlay?: () => void;
   onVideoPause?: () => void;
@@ -56,6 +58,7 @@ export const MediaViewer: React.FC<MediaViewerProps> = ({
   isMirrored,
   isAnalyzing,
   activeAlert,
+  isSuspect = false,
   onVideoPlay,
   onVideoPause,
   onVideoSeeked,
@@ -134,6 +137,13 @@ export const MediaViewer: React.FC<MediaViewerProps> = ({
                 ? `Cảnh báo mô phỏng: Phát hiện lửa · ${activeAlert.formattedTime}`
                 : `Phát hiện lửa · ${activeAlert.formattedTime}`}
             </span>
+          </div>
+        )}
+
+        {isSuspect && !activeAlert && (
+          <div className="editorial-alert-banner suspect" role="status">
+            <Flame size={15} className="alert-flame-icon" />
+            <span>Nghi ngờ có lửa · đang kiểm tra</span>
           </div>
         )}
 

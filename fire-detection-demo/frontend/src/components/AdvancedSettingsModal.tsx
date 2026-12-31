@@ -97,6 +97,16 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
     }
   };
 
+  // The report's 12 candidate designs and their baseline: one row each, one button per seed
+  const designs: { design: string; note: string; items: ModelListItem[] }[] = [];
+  for (const m of modelList) {
+    if (m.group !== 'final' || !m.design) continue;
+    const row = designs.find((d) => d.design === m.design);
+    if (row) row.items.push(m);
+    else designs.push({ design: m.design, note: m.note || '', items: [m] });
+  }
+  const otherModels = modelList.filter((m) => m.group !== 'final');
+
   if (!isOpen) return null;
 
   return (
@@ -167,7 +177,7 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
             <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px solid #e2e8f0' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
                 <span style={{ fontSize: '13px', fontWeight: 600, color: '#334155' }}>
-                  Đổi sang checkpoint khác ({modelList.length} weights có sẵn):
+                  Chọn mô hình (mô hình gốc và 12 thiết kế):
                 </span>
                 {isSwitching && (
                   <span style={{ fontSize: '12px', color: '#f97316', display: 'flex', alignItems: 'center', gap: '4px' }}>
@@ -176,11 +186,68 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
                 )}
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '6px' }}>
-                {modelList.map((m) => {
-                  const isCurrent = modelStatus?.model_path?.toLowerCase().includes(m.filename.toLowerCase());
+                {designs.map(({ design, note, items }) => {
+                  const isActive = items.some((m) => m.path === modelStatus?.model_path);
+                  return (
+                    <div
+                      key={design}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '6px 12px',
+                        borderRadius: '6px',
+                        border: isActive ? '1.5px solid #10b981' : '1px solid #cbd5e1',
+                        background: isActive ? '#ecfdf5' : '#ffffff',
+                        fontSize: '13px',
+                      }}
+                    >
+                      <span>
+                        <span style={{ fontWeight: 600, color: isActive ? '#065f46' : '#1e293b' }}>{design}</span>
+                        {note && <span style={{ marginLeft: '8px', fontSize: '11px', color: '#64748b' }}>{note}</span>}
+                      </span>
+                      <span style={{ display: 'flex', gap: '6px' }}>
+                        {items.map((m) => {
+                          const isCurrent = m.path === modelStatus?.model_path;
+                          return (
+                            <button
+                              key={m.path}
+                              type="button"
+                              disabled={isSwitching || isCurrent}
+                              aria-pressed={isCurrent}
+                              aria-label={`${design} seed ${m.seed}`}
+                              onClick={() => handleSelectModel(m.path)}
+                              style={{
+                                padding: '3px 10px',
+                                borderRadius: '4px',
+                                fontSize: '12px',
+                                border: '1px solid',
+                                borderColor: isCurrent ? '#059669' : '#cbd5e1',
+                                background: isCurrent ? '#059669' : '#ffffff',
+                                color: isCurrent ? '#ffffff' : '#c2410c',
+                                cursor: isCurrent ? 'default' : 'pointer',
+                              }}
+                            >
+                              seed {m.seed}
+                            </button>
+                          );
+                        })}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+              {otherModels.length > 0 && (
+              <details style={{ marginTop: '8px' }}>
+                <summary style={{ fontSize: '12px', color: '#64748b', cursor: 'pointer' }}>
+                  Mô hình cũ và mô hình bên ngoài ({otherModels.length})
+                </summary>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '6px', marginTop: '6px' }}>
+                {otherModels.map((m) => {
+                  const isCurrent = modelStatus?.model_path === m.path || (m.path.endsWith('.pt') && !!modelStatus?.model_path?.toLowerCase().includes(m.filename.toLowerCase()));
                   return (
                     <button
-                      key={m.filename}
+                      key={m.path}
                       type="button"
                       disabled={isSwitching || isCurrent}
                       onClick={() => handleSelectModel(m.path)}
@@ -216,6 +283,8 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
                   );
                 })}
               </div>
+              </details>
+              )}
               {switchFeedback && (
                 <div style={{ marginTop: '8px', fontSize: '12px', color: switchFeedback.startsWith('Lỗi') ? '#ef4444' : '#059669' }}>
                   {switchFeedback}

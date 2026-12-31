@@ -281,7 +281,7 @@ class YoloSRCDetector(DetectorAdapter):
                     DetectionItem(
                         class_id=cls_id,
                         class_name=cls_name,
-                        confidence=round(conf, 4),
+                        confidence=conf,  # unrounded: rule R compares it with its thresholds
                         box=box,
                     )
                 )

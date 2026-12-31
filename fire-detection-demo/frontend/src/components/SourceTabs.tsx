@@ -16,6 +16,8 @@ export const SourceTabs: React.FC<SourceTabsProps> = ({ activeSource, onChangeSo
         return 'Phân tích video';
       case 'camera':
         return 'Phân tích webcam';
+      case 'network':
+        return 'Phân tích camera nhà (IP)';
       default:
         return 'Phân tích hình ảnh';
     }
@@ -56,6 +58,17 @@ export const SourceTabs: React.FC<SourceTabsProps> = ({ activeSource, onChangeSo
         >
           <Camera size={18} className="tab-icon" />
           <span>Webcam</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeSource === 'network'}
+          className={`source-tab-btn ${activeSource === 'network' ? 'active' : ''}`}
+          onClick={() => onChangeSource('network')}
+        >
+          <Camera size={18} className="tab-icon" />
+          <span>Camera nhà (IP)</span>
         </button>
       </div>
       <div className="source-tabs-bottom-line" />
